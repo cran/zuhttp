@@ -1,0 +1,72 @@
+Package: zuhttp
+Title: Minimal HTTP Client Using Native System TLS
+Version: 0.1.0
+Authors@R: c(
+    person("Pedro", "Baltazar", , "pedrobtz@gmail.com", role = c("aut", "cre", "cph")),
+    person("Kazuho", "Oku", role = "cph",
+           comment = "picohttpparser, see inst/COPYRIGHTS"),
+    person("Tokuhiro", "Matsuno", role = "cph",
+           comment = "picohttpparser, see inst/COPYRIGHTS"),
+    person("Daisuke", "Murase", role = "cph",
+           comment = "picohttpparser, see inst/COPYRIGHTS"),
+    person("Shigeo", "Mitsunari", role = "cph",
+           comment = "picohttpparser, see inst/COPYRIGHTS"),
+    person("Weijia", "Song", role = "cph",
+           comment = "uriparser, see inst/COPYRIGHTS"),
+    person("Sebastian", "Pipping", role = "cph",
+           comment = "uriparser, see inst/COPYRIGHTS"),
+    person("Tatsuhiro", "Tsujikawa", role = "cph",
+           comment = "nghttp2, see inst/COPYRIGHTS"),
+    person(, "nghttp2 contributors", role = "cph",
+           comment = "nghttp2, see inst/COPYRIGHTS"),
+    person(, "sfparse contributors", role = "cph",
+           comment = "sfparse within nghttp2, see inst/COPYRIGHTS"),
+    person(, "nghttp3 contributors", role = "cph",
+           comment = "sfparse within nghttp2, see inst/COPYRIGHTS")
+  )
+Description: A small client for the Hypertext Transfer Protocol (HTTP/1.1 and
+    HTTP/2), over plain connections and over Transport Layer Security (TLS), that uses
+    the operating system's own TLS implementation and certificate trust store
+    instead of a bundled cryptography library or certificate bundle:
+    'Schannel' on 'Windows', Apple's native TLS on 'macOS', and 'OpenSSL'
+    elsewhere. Provides a total request timeout, cancellation from 'R' with
+    an interrupt, connection reuse, streaming of response bodies to files or
+    callbacks, structured error conditions, and a pluggable transport layer
+    for testing without a network. Intended as a focused alternative to
+    full multi-protocol clients for packages that only need reliable HTTP
+    requests.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 3.5)
+Imports: zujson (>= 0.1.0)
+Suggests: curl, parallel, testthat (>= 3.1.7), webfakes, withr, zuhtml
+        (>= 0.1.0), zuxml (>= 0.1.0)
+SystemRequirements: zlib; and each platform's own TLS stack, which
+        ./configure selects: Schannel on Windows and Network.framework
+        on macOS, both part of the operating system, and OpenSSL >=
+        1.1.1 on other Unix. No certificate bundle is shipped: the
+        system trust store is used everywhere.
+URL: https://github.com/pedrobtz/zuhttp,
+        https://pedrobtz.github.io/zuhttp/
+BugReports: https://github.com/pedrobtz/zuhttp/issues
+Config/Needs/website: rmarkdown, sys
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0
+NeedsCompilation: yes
+Packaged: 2026-11-12 14:43:19 UTC; pbtz
+Author: Pedro Baltazar [aut, cre, cph],
+  Kazuho Oku [cph] (picohttpparser, see inst/COPYRIGHTS),
+  Tokuhiro Matsuno [cph] (picohttpparser, see inst/COPYRIGHTS),
+  Daisuke Murase [cph] (picohttpparser, see inst/COPYRIGHTS),
+  Shigeo Mitsunari [cph] (picohttpparser, see inst/COPYRIGHTS),
+  Weijia Song [cph] (uriparser, see inst/COPYRIGHTS),
+  Sebastian Pipping [cph] (uriparser, see inst/COPYRIGHTS),
+  Tatsuhiro Tsujikawa [cph] (nghttp2, see inst/COPYRIGHTS),
+  nghttp2 contributors [cph] (nghttp2, see inst/COPYRIGHTS),
+  sfparse contributors [cph] (sfparse within nghttp2, see
+    inst/COPYRIGHTS),
+  nghttp3 contributors [cph] (sfparse within nghttp2, see
+    inst/COPYRIGHTS)
+Maintainer: Pedro Baltazar <pedrobtz@gmail.com>
+Repository: CRAN
+Date/Publication: 2026-12-04 17:00:08 UTC

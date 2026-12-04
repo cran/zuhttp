@@ -1,0 +1,240 @@
+# §42 secret redaction.
+#
+# The policy itself is in C (src/zuh_redact.c) so that there is ONE definition
+# applied at every egress. These are the R-visible entry points.
+#
+# §42.3: nothing here mutates a request. Redaction is a property of the
+# formatting layer — a redacted request must still be executable, and storing
+# "<redacted>" into one would produce a client that fails authentication in
+# confusing ways.
+
+zu_redact_opt <- function(name, default = character()) {
+  v <- getOption(name, default)
+  if (is.null(v)) character() else as.character(v)
+}
+
+#' Additional header names to redact
+#'
+#' The defaults are `Authorization`, `Proxy-Authorization`, `Cookie`,
+#' `Set-Cookie`, `X-Api-Key` and `X-Auth-Token` (§42.1). This adds to them; it
+#' cannot remove a default. Each call replaces the names registered by an
+#' earlier call, so pass the whole set at once.
+#'
+#' @param ... Header names, or a single character vector.
+#' @return The character vector of extra names now registered, invisibly.
+#' @export
+#' @examples
+#' old <- getOption("zuhttp.redact_headers")
+#' zu_redact_headers("X-Session")
+#' # Printed requests, traces, cassettes and conditions now hide it:
+#' req <- zu_request("GET", "https://api.example.com")
+#' zu_headers(req, `X-Session` = "abc123")
+#' options(zuhttp.redact_headers = old)   # restore
+zu_redact_headers <- function(...) {
+  v <- unique(as.character(unlist(list(...), use.names = FALSE)))
+  options(zuhttp.redact_headers = v)
+  invisible(v)
+}
+
+#' Additional query parameter names to redact
+#'
+#' The defaults are `access_token`, `api_key`, `apikey`, `signature`, `sig`,
+#' `client_secret`, `password`, `passwd`, `pwd`, `secret`, `token`,
+#' `refresh_token`, `id_token`, `private_key`, `auth_token` and
+#' `session_token`, matched exactly and case-insensitively (§42.1). This adds
+#' to them; it cannot remove a default. Each call replaces the names
+#' registered by an earlier call, so pass the whole set at once.
+#'
+#' @param ... Parameter names, or a single character vector.
+#' @return The character vector of extra names now registered, invisibly.
+#' @export
+#' @examples
+#' old <- getOption("zuhttp.redact_params")
+#' zu_redact_params("ticket")
+#' zu_redact_url("https://api.example.com/v1?ticket=ABC123&page=2")
+#' options(zuhttp.redact_params = old)    # restore
+zu_redact_params <- function(...) {
+  v <- unique(as.character(unlist(list(...), use.names = FALSE)))
+  options(zuhttp.redact_params = v)
+  invisible(v)
+}
+
+#' Redact credentials from a URL
+#'
+#' Removes userinfo entirely and replaces the value of any secret query
+#' parameter with `<redacted>` — never with a truncated prefix, which would be
+#' enough to confirm a guess (§42.1).
+#'
+#' Works on text rather than on a parsed URL, because a URL that failed to
+#' parse is exactly the one an error message is about.
+#'
+#' @param url A character vector of URLs.
+#' @return A character vector of the same length.
+#' @export
+#' @examples
+#' zu_redact_url("https://user:pw@api.example.com/v1?api_key=SECRET&page=2")
+zu_redact_url <- function(url) {
+  extra <- zu_redact_opt("zuhttp.redact_params")
+  vapply(
+    as.character(url),
+    function(u) {
+      .Call(C_zu_redact_url, u, extra)
+    },
+    character(1),
+    USE.NAMES = FALSE
+  )
+}
+
+# §42.1 applied to a proxy setting, which is a URL and routinely carries
+# userinfo. The engine also accepts a bare "user:pw@host:port", as curl does
+# (zuh_proxy_parse() supplies "http://"); without a scheme the URL redactor
+# cannot tell userinfo from a path, so the same default is supplied here and
+# taken off again. `FALSE`, `NULL` and a reset marker are settings, not URLs,
+# and pass through.
+redact_proxy <- function(proxy) {
+  if (!is.character(proxy) || length(proxy) != 1L || is.na(proxy)) {
+    return(proxy)
+  }
+  if (grepl("://", proxy, fixed = TRUE)) {
+    return(zu_redact_url(proxy))
+  }
+  sub("^http://", "", zu_redact_url(paste0("http://", proxy)))
+}
+
+# The two places a request carries a proxy: the policy the caller set on it,
+# and the resolved policy zu_perform() merged in from the client.
+redact_request_proxy <- function(req) {
+  if (!is.null(req$policy$proxy)) {
+    req$policy$proxy <- redact_proxy(req$policy$proxy)
+  }
+  if (!is.null(req$resolved$proxy)) {
+    req$resolved$proxy <- redact_proxy(req$resolved$proxy)
+  }
+  req
+}
+
+# §42.2: one rule for "this body is a form", at every egress. The builder's
+# mark, or the header that says so: there used to be one rule per egress, so a
+# zu_body_form() request with its Content-Type overridden was redacted in a
+# printout but not on a cassette, and a hook saw every form body in the clear.
+is_form_body <- function(req) {
+  if (identical(req$body_kind, "form")) {
+    return(TRUE)
+  }
+  h <- req$headers
+  ct <- h[tolower(names(h) %||% character()) == "content-type"]
+  any(grepl("application/x-www-form-urlencoded", tolower(ct), fixed = TRUE))
+}
+
+# Every field of a request that §42.2 counts as an egress, redacted for
+# display. The one request walker: printing, conditions, hooks and cassettes
+# all go through it, so a field covered for one is covered for all.
+redact_request_fields <- function(req) {
+  if (is.null(req)) {
+    return(NULL)
+  }
+  if (!is.null(req$url)) {
+    req$url <- zu_redact_url(req$url)
+  }
+  req$headers <- zu_redact_headers_for_display(req$headers)
+  if (length(req$body) && is_form_body(req)) {
+    req$body <- redact_form_bytes(req$body)
+  }
+  redact_request_proxy(req)
+}
+
+# A form body is bytes, and `zu_body_raw()` can give one with a NUL in it
+# under a form content type, which `rawToChar()` refuses. This runs inside
+# condition construction, so a body it cannot redact becomes the marker
+# rather than an error that replaces the condition (review #177). A NUL is
+# dropped first: a credential is never a NUL (helper-canary.R does the same).
+redact_form_bytes <- function(body) {
+  body <- as.raw(body)
+  body <- body[body != as.raw(0)]
+  out <- tryCatch(
+    charToRaw(zu_redact_form(rawToChar(body))),
+    error = function(e) NULL
+  )
+  out %||% charToRaw("<redacted>")
+}
+
+# The same for a response, and the request it carries.
+redact_response_fields <- function(resp) {
+  if (is.null(resp)) {
+    return(NULL)
+  }
+  resp$headers <- zu_redact_headers_for_display(resp$headers)
+  if (!is.null(resp$url)) {
+    resp$url <- zu_redact_url(resp$url)
+  }
+  resp$request <- redact_request_fields(resp$request)
+  resp
+}
+
+#' Redact a form-encoded request body
+#'
+#' @param body A single `application/x-www-form-urlencoded` string.
+#' @return The redacted string.
+#' @noRd
+zu_redact_form <- function(body) {
+  extra <- zu_redact_opt("zuhttp.redact_params")
+  vapply(
+    as.character(body),
+    function(b) {
+      .Call(C_zu_redact_form, b, extra)
+    },
+    character(1),
+    USE.NAMES = FALSE
+  )
+}
+
+#' Header names that carry a secret value
+#'
+#' @param name A character vector of header names.
+#' @return A logical vector.
+#' @noRd
+zu_is_secret_header <- function(name) {
+  .Call(
+    C_zu_is_secret_header,
+    as.character(name),
+    zu_redact_opt("zuhttp.redact_headers")
+  )
+}
+
+#' Query parameter names that carry a secret value
+#'
+#' @param name A character vector of parameter names.
+#' @return A logical vector.
+#' @noRd
+zu_is_secret_param <- function(name) {
+  .Call(
+    C_zu_is_secret_param,
+    as.character(name),
+    zu_redact_opt("zuhttp.redact_params")
+  )
+}
+
+#' Redact a set of headers for display
+#'
+#' Returns the headers with secret values replaced. The originals are
+#' untouched: this is for `print()`, traces and conditions (§42.2). The
+#' documented asymmetry is that `zu_req_headers()` returns real values,
+#' because a user asking for their own header by name is not an accidental
+#' disclosure.
+#'
+#' @param headers A named character vector or list.
+#' @return The same shape, with secret values replaced by `<redacted>`.
+#' @noRd
+zu_redact_headers_for_display <- function(headers) {
+  if (length(headers) == 0) {
+    return(headers)
+  }
+  nms <- names(headers)
+  if (is.null(nms)) {
+    return(headers)
+  }
+  secret <- zu_is_secret_header(nms)
+  secret[is.na(secret)] <- FALSE
+  headers[secret] <- "<redacted>"
+  headers
+}
