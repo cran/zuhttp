@@ -1,8 +1,8 @@
-99e406ff4b3edec2cc13fd9a59aa4e1d *DESCRIPTION
+abdc0f6e20530ce079da9b2cb45aa869 *DESCRIPTION
 af19c8d1e2b85bd429a878ecf7693da2 *LICENSE
 44d4c5afd4ae48fb5608848ec633d829 *LICENSE.note
 01934d5ea253c2f1b488c9a1b7079087 *NAMESPACE
-d1ae8476480d5f196173bc6cbbbeaeec *NEWS.md
+3567042eb953a350cb8bf1f5cf0510ed *NEWS.md
 c6473fb8b630d4ff191d7de599e705ab *R/client.R
 5282ab73cf5124481ee21a3107be18a5 *R/conditions.R
 4b46b7d4029daede274aa33648d6c46a *R/info.R
@@ -23,7 +23,7 @@ ae1ddf7b4f0bae944080d3bae8991757 *R/tls.R
 e227612f6b395e15ef0e30e9901d56ea *R/utils.R
 ec2b6729be9173d52d3dbaf6cf003926 *R/verbose.R
 7a8e2092930ef903d91deab34909398a *R/zuhttp-package.R
-29713c7ba6a36e724352fc4c540981dc *README.md
+8dfe3bdb4fa06fedb9d914a942a21fd0 *README.md
 666afe5f1c88744fa32e750fdb5a6b1a *cleanup
 c4e09967a747a4185226f5a8c8097457 *configure
 40934ed00f2a09117c69c36f38592cc9 *configure.win
@@ -204,7 +204,7 @@ fa383cc9a4dfc3579218907db516311d *src/zuh_time.c
 19fcd0a9e87f149bbf7a43372b4446ea *src/zuh_time.h
 1f8ceb17f7d9627822391eb297a268a8 *src/zuh_tls.c
 546c095f16bb66a90174a89b9ccbc74d *src/zuh_tls.h
-4d230d1f6c23f4a93ab71455e9abf637 *src/zuh_tls_nw.c
+977ef1be9a69bdb3a27e0f899cc9c783 *src/zuh_tls_nw.c
 390fe3e37f83668cbb66e1fbb2b71200 *src/zuh_tls_openssl.c
 5bf86d8e97a7ad05788f88615d5ea6ae *src/zuh_tls_schannel.c
 3965de9cb27b38072ebd1f2e2cdc5a6e *src/zuh_trace.c
